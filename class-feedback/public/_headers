@@ -1,0 +1,12 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+/admin
+  Cache-Control: no-store
+/admin.html
+  Cache-Control: no-store
+/receipt
+  Cache-Control: no-store
+/receipt.html
+  Cache-Control: no-store
