@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>课堂理解度 · 课堂回声</title><link rel="stylesheet" href="/lesson.css"></head>
+<body class="student-page"><header class="site-head"><a class="brand" href="/">◒ 课堂回声</a><a href="/">普通反馈 ↗</a></header>
+<main class="student-main">
+<section class="student-intro"><span class="eyebrow">课堂理解度</span><h1>没听懂，<br>也可以放心说。</h1><p>选出这节课你真正理解的程度。不用写名字，也不用举手。老师会看到班级的整体情况，并据此调整下一节课。</p></section>
+<section class="card student-card">
+<div class="card-heading"><h2>今天的课堂</h2><span class="tag">匿名评价</span></div>
+<div class="selector-grid"><label>科目<select id="course" disabled><option value="">正在加载…</option></select></label><label>我的小组<select id="group" disabled><option value="">请选择</option></select></label></div>
+<p id="loadStatus" class="notice" role="status">正在加载课程…</p>
+<form id="assessment" hidden>
+<div class="lesson-title"><span id="lessonMeta" class="eyebrow"></span><h2 id="lessonTitle"></h2></div>
+<div id="questions"></div>
+<label class="comment-label">还有什么想让老师知道？ <small>选填</small><textarea name="comment" maxlength="500" placeholder="例如：希望老师下节课再举一个例子。请勿填写姓名等个人信息。"></textarea></label>
+<div id="challenge"></div><p id="verificationStatus" class="notice" role="status"></p>
+<button class="primary wide" type="submit" id="submitRating" disabled>提交我的理解度</button>
+</form>
+<p id="result" class="notice" role="status" aria-live="polite"></p>
+<div id="done" class="success" hidden><strong>谢谢你真实表达。</strong><p>你的评价已记录，老师可以看到汇总情况。</p><a href="/">还想说点别的？填写普通反馈</a></div>
+</section></main><footer>没有理解并不是错误。表达问题，就是学习的一部分。</footer>
+<script type="module" src="/lesson-student.js"></script></body></html>

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>课堂理解度 · 教师后台</title><link rel="stylesheet" href="/lesson.css"></head>
+<body class="teacher-page"><header class="site-head"><a class="brand" href="/admin">◒ 课堂回声</a><a href="/admin">返回教师后台 ↗</a></header>
+<main class="teacher-main">
+<div class="page-heading"><div><span class="eyebrow">教师管理后台</span><h1>课堂理解度</h1><p id="courseLabel">AE · Advanced English</p></div><button class="secondary" id="reload" type="button">刷新数据</button></div>
+<p id="teacherNotice" class="notice" role="status">正在加载课程…</p>
+<section id="setup" class="card" hidden><h2>绑定 AE 教师账号</h2><p class="muted">请管理员选择已存在的 Benjamin 教师账号。此操作不会创建账号或修改密码。</p><form id="ownerForm" class="inline-form"><label>教师账号<select id="owner" required></select></label><button type="submit" class="primary">绑定课程</button></form></section>
+<div id="workspace" hidden>
+<div class="teacher-grid">
+<section class="card publish-card"><div class="card-heading"><h2>发布课堂知识点</h2><span class="tag">AE</span></div>
+<form id="publishForm">
+<label>课堂主题<input name="title" maxlength="100" placeholder="例如：Essay structure &amp; thesis statements" required></label>
+<fieldset class="group-choice"><legend>发布给</legend><div>
+<label><input type="checkbox" name="group" value="B"><span>B 组</span></label><label><input type="checkbox" name="group" value="C"><span>C 组</span></label><label><input type="checkbox" name="group" value="D"><span>D 组</span></label>
+</div></fieldset>
+<div class="card-heading"><h3>本节课的知识点</h3><button class="secondary small" id="addPoint" type="button">＋ 添加知识点</button></div>
+<div id="pointFields"></div>
+<p class="muted note">每个框填写一个知识点或课堂问题。学生将对每项分别评价理解程度。同组发布新课次会关闭旧课次，历史统计保留。</p>
+<button type="submit" class="primary wide">发布给所选小组</button>
+</form>
+</section>
+<section class="card groups-card"><h2>小组设置</h2><p class="muted">填写实际人数，报表将同时计算全组未理解比例。留空时以有效参与人数为分母。</p><form id="enrollmentForm"><div id="enrollmentFields"></div><button class="secondary wide" type="submit">保存人数</button></form><p class="muted note">人数在发布时记入该课次，不会改写历史统计。</p></section>
+</div>
+<section class="card history-card"><div class="card-heading"><div><h2>课堂数据</h2><p class="muted">选择课次，查看该组每个知识点的理解程度。</p></div><label class="filter-label">筛选小组<select id="historyGroup"><option value="">全部小组</option><option>B</option><option>C</option><option>D</option></select></label></div><div id="history" class="history-list"></div></section>
+<section class="card summary-card" id="summary" hidden><div id="summaryContent"></div></section>
+</div></main><script type="module" src="/lesson-teacher.js"></script></body></html>
