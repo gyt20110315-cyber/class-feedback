@@ -42,7 +42,7 @@ async function initVerification(version){
   try{
     if(!catalog.sitekey)throw Error(L('人机验证尚未配置','Verification is not configured'));
     await loadTurnstile();if(generation!==version||!current)return;
-    widget=window.turnstile.render('#challenge',{sitekey:catalog.sitekey,action:'lesson_understanding',appearance:'always',size:'flexible','response-field':false,
+    widget=window.turnstile.render('#challenge',{language:window.EchoLanguage?.widgetLanguage||'auto',sitekey:catalog.sitekey,action:'lesson_understanding',appearance:'always',size:'flexible','response-field':false,
       callback:v=>{if(generation!==version)return;token=v;notice('verificationStatus',L('验证通过','Verified'),'ok');sync()},
       'expired-callback':()=>{if(generation!==version)return;token='';sync();notice('verificationStatus',L('验证已过期，正在重新验证','Verification expired. Retrying'));if(widget!==null)window.turnstile.reset(widget)},
       'error-callback':code=>{if(generation!==version)return;token='';sync();notice('verificationStatus',L('验证失败，请刷新后重试（','Verification failed. Refresh and retry (')+code+'）','error');console.error('Turnstile:',code)}
@@ -56,7 +56,7 @@ function render(lesson){
   for(const point of lesson.points){
     const field=node('fieldset',null,'question');field.append(node('legend',point.position+'. '+point.body));
     const options=node('div',null,'rating-options');
-    for(const [value,label] of [[2,L('理解了 · I understand','I understand')],[1,L('部分理解 · I am still unsure','I partly understand')],[0,L('还没理解 · I need more explanation','I need more explanation')]]){
+    for(const [value,label] of [[2,L('理解了','I understand')],[1,L('部分理解','I partly understand')],[0,L('还没理解','I need more explanation')]]){
       const option=node('label'),input=node('input');input.type='radio';input.name='p'+point.position;input.value=String(value);input.required=true;
       option.append(input,node('span',label));options.append(option);
     }

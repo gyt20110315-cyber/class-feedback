@@ -24,7 +24,7 @@ async function initVerification(){
         script.onload=resolve;script.onerror=reject;document.head.append(script);
       });
     }
-    widget=window.turnstile.render('#verification',{
+    widget=window.turnstile.render('#verification',{language:window.EchoLanguage?.widgetLanguage||'auto',
       sitekey:config.sitekey,action:'student_feedback',appearance:'interaction-only',size:'flexible',
       'response-field':false,
       callback:value=>{token=value;notice.textContent='验证通过';sync()},
