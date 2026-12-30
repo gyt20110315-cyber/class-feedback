@@ -24,7 +24,6 @@ async function initVerification(){
         script.onload=resolve;script.onerror=reject;document.head.append(script);
       });
     }
-    await new Promise(resolve=>window.turnstile.ready(resolve));
     widget=window.turnstile.render('#verification',{
       sitekey:config.sitekey,action:'student_feedback',appearance:'interaction-only',size:'flexible',
       'response-field':false,
