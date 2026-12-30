@@ -1,26 +1,26 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>课堂理解度 · 教师后台</title><link rel="stylesheet" href="/lesson.css"></head>
-<body class="teacher-page"><header class="site-head"><a class="brand" href="/admin">◒ 课堂回声</a><a href="/admin">返回教师后台 ↗</a></header>
+<body data-title-en="Lesson understanding · Teacher dashboard" class="teacher-page"><header class="site-head"><a class="brand" href="/admin"><span data-en="◒ Classroom Echo">◒ 课堂回声</span></a><a href="/admin"><span data-en="Back to dashboard ↗">返回教师后台 ↗</span></a></header>
 <main class="teacher-main">
-<div class="page-heading"><div><span class="eyebrow">教师管理后台</span><h1>课堂理解度</h1><p id="courseLabel">AE · Advanced English</p></div><button class="secondary" id="reload" type="button">刷新数据</button></div>
-<p id="teacherNotice" class="notice" role="status">正在加载课程…</p>
-<section id="setup" class="card" hidden><h2>绑定 AE 教师账号</h2><p class="muted">请管理员选择已存在的 Benjamin 教师账号。此操作不会创建账号或修改密码。</p><form id="ownerForm" class="inline-form"><label>教师账号<select id="owner" required></select></label><button type="submit" class="primary">绑定课程</button></form></section>
+<div class="page-heading"><div><span class="eyebrow"><span data-en="Teacher dashboard">教师管理后台</span></span><h1><span data-en="Lesson understanding">课堂理解度</span></h1><p id="courseLabel">AE · Advanced English</p></div><button class="secondary" id="reload" type="button"><span data-en="Refresh">刷新数据</span></button></div>
+<p id="teacherNotice" class="notice" role="status"><span data-en="Loading courses…">正在加载课程…</span></p>
+<section id="setup" class="card" hidden><h2><span data-en="Assign AE teacher">绑定 AE 教师账号</span></h2><p class="muted"><span data-en="Select Benjamin’s existing teacher account. This does not create an account or change a password.">请管理员选择已存在的 Benjamin 教师账号。此操作不会创建账号或修改密码。</span></p><form id="ownerForm" class="inline-form"><label><span data-en="Teacher account">教师账号</span><select id="owner" required></select></label><button type="submit" class="primary"><span data-en="Assign course">绑定课程</span></button></form></section>
 <div id="workspace" hidden>
 <div class="teacher-grid">
-<section class="card publish-card"><div class="card-heading"><h2>发布课堂知识点</h2><span class="tag">AE</span></div>
+<section class="card publish-card"><div class="card-heading"><h2><span data-en="Publish learning points">发布课堂知识点</span></h2><span class="tag">AE</span></div>
 <form id="publishForm">
-<label>课堂主题<input name="title" maxlength="100" placeholder="例如：Essay structure &amp; thesis statements" required></label>
-<fieldset class="group-choice"><legend>发布给</legend><div>
-<label><input type="checkbox" name="group" value="B"><span>B 组</span></label><label><input type="checkbox" name="group" value="C"><span>C 组</span></label><label><input type="checkbox" name="group" value="D"><span>D 组</span></label>
+<label><span data-en="Lesson title">课堂主题</span><input name="title" maxlength="100" placeholder="例如：Essay structure &amp; thesis statements" data-en-placeholder="Example: Essay structure &amp; thesis statements" required></label>
+<fieldset class="group-choice"><legend><span data-en="Publish to">发布给</span></legend><button type="button" class="secondary small" id="selectAll"><span data-en="Select / clear all">全选 / 清除</span></button><div>
+<label><input type="checkbox" name="group" value="B"><span><span data-en="Group B">B 组</span></span></label><label><input type="checkbox" name="group" value="C"><span><span data-en="Group C">C 组</span></span></label><label><input type="checkbox" name="group" value="D"><span><span data-en="Group D">D 组</span></span></label>
 </div></fieldset>
-<div class="card-heading"><h3>本节课的知识点</h3><button class="secondary small" id="addPoint" type="button">＋ 添加知识点</button></div>
+<div class="card-heading"><h3><span data-en="Learning points">本节课的知识点</span></h3><button class="secondary small" id="addPoint" type="button"><span data-en="+ Add point">＋ 添加知识点</span></button></div>
 <div id="pointFields"></div>
-<p class="muted note">每个框填写一个知识点或课堂问题。学生将对每项分别评价理解程度。同组发布新课次会关闭旧课次，历史统计保留。</p>
-<button type="submit" class="primary wide">发布给所选小组</button>
+<p class="muted note"><span data-en="Enter one learning point per field. Students rate each point. A new publication closes any active lesson in selected groups and preserves history.">每个框填写一个知识点或课堂问题。学生将对每项分别评价理解程度。同组发布新课次会关闭旧课次，历史统计保留。</span></p>
+<button type="submit" class="primary wide"><span data-en="Publish to selected groups">发布给所选小组</span></button>
 </form>
 </section>
-<section class="card groups-card"><h2>小组设置</h2><p class="muted">填写实际人数，报表将同时计算全组未理解比例。留空时以有效参与人数为分母。</p><form id="enrollmentForm"><div id="enrollmentFields"></div><button class="secondary wide" type="submit">保存人数</button></form><p class="muted note">人数在发布时记入该课次，不会改写历史统计。</p></section>
+<section class="card groups-card"><h2><span data-en="Group settings">小组设置</span></h2><p class="muted"><span data-en="Enter enrollment for whole-group percentages. Leave blank to use valid ratings as the denominator.">填写实际人数，报表将同时计算全组未理解比例。留空时以有效参与人数为分母。</span></p><form id="enrollmentForm"><div id="enrollmentFields"></div><button class="secondary wide" type="submit"><span data-en="Save enrollment">保存人数</span></button></form><p class="muted note"><span data-en="Enrollment is saved at publication and does not change historical results.">人数在发布时记入该课次，不会改写历史统计。</span></p></section>
 </div>
-<section class="card history-card"><div class="card-heading"><div><h2>课堂数据</h2><p class="muted">选择课次，查看该组每个知识点的理解程度。</p></div><label class="filter-label">筛选小组<select id="historyGroup"><option value="">全部小组</option><option>B</option><option>C</option><option>D</option></select></label></div><div id="history" class="history-list"></div></section>
-<section class="card summary-card" id="summary" hidden><div id="summaryContent"></div></section>
-</div></main><script type="module" src="/lesson-teacher.js"></script></body></html>
+<section class="card history-card"><div class="card-heading"><div><h2><span data-en="Lesson history">课堂数据</span></h2><p class="muted"><span data-en="Select a lesson to view ratings and insights.">选择课次，查看该组每个知识点的理解程度。</span></p></div><label class="filter-label"><span data-en="Filter groups">筛选小组</span><select id="historyGroup"><option value="" data-en="All groups">全部小组</option><option>B</option><option>C</option><option>D</option></select></label></div><div id="history" class="history-list"></div></section>
+<section class="card summary-card" id="summary" hidden><div id="summaryContent"></div><div id="insights"></div></section>
+</div></main><script src="/echo-language.js?v=251"></script><script type="module" src="/lesson-teacher.js"></script></body></html>

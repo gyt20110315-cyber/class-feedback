@@ -40,7 +40,7 @@ export async function onRequestGet({request,env}){
     if(view==='current'){
       const group=url.searchParams.get('group');
       if(url.searchParams.get('course')!==String(courseId)||!groupValid(group))return fail('请选择课程和小组');
-      const lesson=await db.prepare('SELECT id,group_code,title,created_at FROM lessons WHERE course_id=? AND group_code=? AND closed_at IS NULL').bind(courseId,group).first();
+      const lesson=await db.prepare('SELECT l.id,l.group_code,l.title,l.created_at,m.baseline_id FROM lessons l LEFT JOIN lesson_publication_members m ON m.lesson_id=l.id WHERE l.course_id=? AND l.group_code=? AND l.closed_at IS NULL').bind(courseId,group).first();
       return json({lesson:lesson?{...lesson,points:await points(db,lesson.id)}:null});
     }
     const u=await actor(request,db);
@@ -50,7 +50,7 @@ export async function onRequestGet({request,env}){
     if(view==='teacher'){
       const group=url.searchParams.get('group')||'';
       if(group&&!groupValid(group))return fail('小组无效');
-      const result=await db.prepare('SELECT l.id,l.group_code,l.title,l.enrollment,l.created_at,l.closed_at,(SELECT COUNT(*) FROM lesson_responses r WHERE r.lesson_id=l.id) AS total FROM lessons l WHERE l.course_id=?'+(group?' AND l.group_code=?':'')+' ORDER BY l.created_at DESC,l.id DESC LIMIT 100').bind(...(group?[courseId,group]:[courseId])).all();
+      const result=await db.prepare('SELECT l.id,l.group_code,l.title,l.enrollment,l.created_at,l.closed_at,(SELECT publication_id FROM lesson_publication_members WHERE lesson_id=l.id) AS publication_id,(SELECT baseline_id FROM lesson_publication_members WHERE lesson_id=l.id) AS baseline_id,(SELECT COUNT(*) FROM lesson_responses r WHERE r.lesson_id=l.id) AS total FROM lessons l WHERE l.course_id=?'+(group?' AND l.group_code=?':'')+' ORDER BY l.created_at DESC,l.id DESC LIMIT 100').bind(...(group?[courseId,group]:[courseId])).all();
       const g=await db.prepare('SELECT group_code,enrollment FROM lesson_groups WHERE course_id=? ORDER BY group_code').bind(courseId).all();
       const teachers=u.role==='admin'?(await db.prepare("SELECT id,username,display_name FROM teachers WHERE role='teacher' AND active=1 ORDER BY display_name").all()).results:[];
       return json({user:u,course:c,groups:g.results,lessons:result.results,teachers});
@@ -128,16 +128,18 @@ export async function onRequestPost({request,env}){
       const contents=d.points.map(x=>text(x,300));
       if(contents.some(x=>!x||x.length>300)||new Set(contents).size!==contents.length)return fail('知识点不能为空、重复或超过 300 字');
       const selected=(await db.prepare('SELECT group_code,enrollment FROM lesson_groups WHERE course_id=?').bind(courseId).all()).results;
-      const statements=[],created=[];
+      const publicationId=random(16);
+      const statements=[db.prepare('INSERT INTO lesson_publications(id,course_id,title,created_by) VALUES(?,?,?,?)').bind(publicationId,courseId,title,u.id)],created=[];
       for(const group of d.groups){
         const id=random(16),headcount=selected.find(g=>g.group_code===group)?.enrollment??null;
         statements.push(db.prepare("UPDATE lessons SET closed_at=datetime('now') WHERE course_id=? AND group_code=? AND closed_at IS NULL").bind(courseId,group));
         statements.push(db.prepare('INSERT INTO lessons(id,course_id,group_code,title,enrollment,created_by) VALUES(?,?,?,?,?,?)').bind(id,courseId,group,title,headcount,u.id));
+        statements.push(db.prepare('INSERT INTO lesson_publication_members(lesson_id,publication_id) VALUES(?,?)').bind(id,publicationId));
         contents.forEach((body,i)=>statements.push(db.prepare('INSERT INTO lesson_points(lesson_id,position,body) VALUES(?,?,?)').bind(id,i+1,body)));
         created.push({id,group_code:group});
       }
       await db.batch(statements);
-      return json({ok:true,lessons:created},201);
+      return json({ok:true,publication_id:publicationId,lessons:created},201);
     }
     if(d.action==='close'){
       if(!lessonId(d.id))return fail('课次无效');

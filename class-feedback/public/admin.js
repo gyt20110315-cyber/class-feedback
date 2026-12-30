@@ -3,7 +3,7 @@ const labels={pending:'待处理',processing:'处理中',completed:'已完成'};
 let user=null,page=1,view='feedback',teachers=[],selected=null,loadVersion=0;
 const el=(tag,value,cls)=>{const node=document.createElement(tag);if(value!=null)node.textContent=value;if(cls)node.className=cls;return node};
 const button=(text,fn,cls='secondary')=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b};
-const fmt=s=>{if(!s)return '—';const d=new Date(s.replace(' ','T')+'Z');return isNaN(d)?s:d.toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})};
+const fmt=s=>{if(!s)return '—';const d=new Date(s.replace(' ','T')+'Z');return isNaN(d)?s:d.toLocaleString(window.EchoLanguage?.lang==='en'?'en-GB':'zh-CN',{timeZone:'Asia/Shanghai',hour12:false})};
 async function api(query='',data){
  const res=await fetch('/api/admin'+query,{credentials:'same-origin',cache:'no-store',...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
  const body=await res.json().catch(()=>({error:'接口返回异常，请检查 Cloudflare Access 和数据库配置'}));
@@ -28,7 +28,7 @@ async function load(){
  for(const k of ['total','pending','processing','completed'])$(k).textContent=d.stats[k];
  const tbody=$('list');tbody.replaceChildren();
  if(!d.feedback.length)empty(tbody,5,'没有符合条件的反馈');
- for(const f of d.feedback){const row=el('tr'),first=cell(row);first.append(el('strong',f.subject||f.category),el('p',f.message,'snippet'));cell(row,f.teacher_name||'未分配');cell(row).append(el('span',labels[f.status]||f.status,'tag '+f.status));cell(row,fmt(f.created_at));cell(row).append(button('详情',()=>run(()=>detail(f.id))));tbody.append(row)}
+ for(const f of d.feedback){const row=el('tr'),first=cell(row);first.append(el('strong',f.subject||(window.EchoLanguage?.category(f.category)??f.category)),el('p',f.message,'snippet'));cell(row,f.teacher_name||(window.EchoLanguage?.t('未分配')??'未分配'));cell(row).append(el('span',labels[f.status]||f.status,'tag '+f.status));cell(row,fmt(f.created_at));cell(row).append(button('详情',()=>run(()=>detail(f.id))));tbody.append(row)}
  $('pageInfo').textContent='共 '+d.count+' 条 · 第 '+d.page+' 页';$('prev').disabled=page<=1;$('next').disabled=page*d.limit>=d.count;
 }
 async function loadTeachers(){
@@ -50,9 +50,9 @@ async function detail(id,open=true){
  const d=await api('?view=detail&id='+id);
  if(user.role==='admin')teachers=(await api('?view=teachers')).teachers;
  selected=id;const f=d.feedback,root=$('detailContent');root.replaceChildren();$('detailMessage').textContent='';
- root.append(el('p',[f.category,f.subject,fmt(f.created_at)].filter(Boolean).join(' · '),'muted'),el('div',f.message,'detail-body'));
+ root.append(el('p',[(window.EchoLanguage?.category(f.category)??f.category),f.subject,fmt(f.created_at)].filter(Boolean).join(' · '),'muted'),el('div',f.message,'detail-body'));
  const actions=el('div',null,'detail-actions'),state=select(Object.entries(labels),f.status);actions.append(el('span','状态'),state,button('更新状态',()=>run(async()=>{await api('',{action:'status',id,status:state.value});await detail(id,false);await load();$('detailMessage').textContent='状态已更新'},'detailMessage')));
- if(user.role==='admin'){const options=[['','未分配'],...teachers.filter(x=>x.role==='teacher'&&(x.active||x.id===f.teacher_id)).map(x=>[String(x.id),x.display_name+(x.active?'':'（停用）')])];const assign=select(options,String(f.teacher_id||''));actions.append(el('span','负责人'),assign,button('分配',()=>run(async()=>{await api('',{action:'assign',id,teacher_id:assign.value?Number(assign.value):null});await detail(id,false);await load();$('detailMessage').textContent='分配已更新'},'detailMessage')))}
+ if(user.role==='admin'){const options=[['','未分配'],...teachers.filter(x=>x.role==='teacher'&&(x.active||x.id===f.teacher_id)).map(x=>[String(x.id),x.display_name+(x.active?'':(window.EchoLanguage?.L('（停用）',' (disabled)')??'（停用）'))])];const assign=select(options,String(f.teacher_id||''));actions.append(el('span','负责人'),assign,button('分配',()=>run(async()=>{await api('',{action:'assign',id,teacher_id:assign.value?Number(assign.value):null});await detail(id,false);await load();$('detailMessage').textContent='分配已更新'},'detailMessage')))}
  root.append(actions,thread('内部备注（学生不可见）',d.notes,'note'),thread('学生可见回复',d.replies,'reply',Boolean(f.can_reply)));
  if(open&&!$('detail').open)$('detail').showModal();
 }
