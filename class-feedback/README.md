@@ -46,3 +46,17 @@ node tests/integration.mjs
 本次本地接口测试通过；浏览器程序缺失，UI 自动化未完成。部署前必须在 Cloudflare 预览环境中验证。原始 `schema.sql` 是旧版基线，新空数据库应先运行该文件，再运行迁移文件。
 
 官方参考： https://developers.cloudflare.com/d1/best-practices/import-export-data/ 、https://developers.cloudflare.com/pages/functions/bindings/ 。
+
+## V1.1 上线准备补丁（2026-12-30）
+
+只覆盖补丁内的文件，不改数据库结构，不重复运行迁移。学生提交新增 Turnstile 人机验证：
+- 学生页从 GET /api/feedback 获取公开 sitekey，随后加载官方组件；未验证禁止提交。
+- POST /api/feedback 校验同源、字段、Turnstile Siteverify 的 success、hostname 和 action；验证失败不写 D1，服务不可用时关闭提交。单次凭证由 Cloudflare Siteverify 执行防重放；测试使用模拟验证响应。
+- 已修复先清空表单再显示查询凭证的顺序，保留原有回复查询与教师 API。无需新增 D1 表。
+- 不把 sitekey/secret 写进 GitHub，两个环境分别设置 TURNSTILE_SITE_KEY（Text）和 TURNSTILE_SECRET_KEY（Secret/Encrypt）。应使用真实 Managed widget，不支持 Cloudflare dummy 测试密钥。推荐分别创建预览和生产 widget。预览使用稳定的分支别名 teacher-dashboard-v1.class-feedback.pages.dev（先在部署详情核实），生产使用 class-feedback.pages.dev；若有实际自定义域名则加入对应 widget 的 Hostname 管理。关闭 Pre-clearance。
+- 先设置 Preview 变量后再上传补丁至 teacher-dashboard-v1，重新部署。确认 Preview 的 DB=class-feedback-preview-db；正式 Production 的 DB=class-feedback-db。
+- 在预览站验证正常提交、人机验证失败不写数据、凭证查询、教师登录，以及另一教师访问非本人反馈返回 404。也可在预览 Mac 终端执行：curl -i -X POST 'https://teacher-dashboard-v1.class-feedback.pages.dev/api/feedback' -H 'Origin: https://teacher-dashboard-v1.class-feedback.pages.dev' -H 'Content-Type: application/json' --data '{"category":"其他","subject":"防刷测试","message":"不带验证凭证的测试"}'；预期 403 且数据库记录数不增加。若实际别名不同，同时替换两个地址。
+- 正式数据库管理员账号此前在聊天分享过密码摘要，建议上线前轮换。解压补丁后本地运行 python3 scripts/rotate_admin.py，输入正式用户名 123，把生成的 SQL 仅在 class-feedback-db 的 Console 执行，保存新密码。不要发送 SQL、密码、含密钥截图。
+- 预览测试都通过后，在 Production 配置真实生产 widget 的两个变量、核实 DB 和 Access 策略，再通过 GitHub PR 合并 teacher-dashboard-v1 到 main。正式网站发布后，用独立浏览器测试，确认原有反馈仍在。异常可回滚 Pages 部署，数据库迁移不需要恢复。
+- Turnstile 是一道防自动提交措施，不能保证阻止所有滥用；学校正式开放前确认反馈数据访问授权、反馈处理流程及保留政策，并持续监控 D1/Pages 用量。旧预览和历史版本的访问范围也应检查，不能假设其自动受新防刷保护。
+- 本地验证：node tests/integration.mjs、node tests/student-ui-regression.mjs 已通过（模拟 Siteverify 和 DOM）；tests/ui.cjs 仍需在有可用 Chromium 的环境运行。真实 Cloudflare Turnstile 和生产环境尚未验证。

@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {onRequestGet,onRequestPost} from '../functions/api/admin.js';
-import {onRequestPost as submit} from '../functions/api/feedback.js';
+import {onRequestGet as feedbackConfig,onRequestPost as submit} from '../functions/api/feedback.js';
 import {onRequestPost as receipt} from '../functions/api/receipt.js';
 import {passwordHash,random} from '../functions/lib/security.js';
 class D1 {
@@ -10,7 +10,18 @@ class D1 {
  prepare(sql){const d=this.db;function stmt(args=[]){return {bind:(...a)=>stmt(a),first:async()=>d.prepare(sql).get(...args)||null,all:async()=>({results:d.prepare(sql).all(...args)}),run:async()=>({meta:d.prepare(sql).run(...args)})}}return stmt()}
  async batch(statements){this.db.exec('BEGIN');try{const out=[];for(const s of statements){try{out.push(await s.all())}catch(e){throw e}}this.db.exec('COMMIT');return out}catch(e){this.db.exec('ROLLBACK');throw e}}
 }
-const db=new D1(),env={DB:db};
+const db=new D1(),env={DB:db,TURNSTILE_SITE_KEY:'mock-site-key',TURNSTILE_SECRET_KEY:'mock-secret-key'};
+const used=new Set();
+let challengeCalls=0;
+globalThis.fetch=async(url,options)=>{
+ assert.equal(url,'https://challenges.cloudflare.com/turnstile/v0/siteverify');
+ const d=JSON.parse(options.body);assert.equal(d.secret,env.TURNSTILE_SECRET_KEY);challengeCalls++;
+ if(d.response==='network-error')throw Error('offline');
+ if(d.response==='wrong-host')return Response.json({success:true,hostname:'elsewhere.test',action:'student_feedback'});
+ if(d.response==='wrong-action')return Response.json({success:true,hostname:'class.test',action:'other'});
+ if(d.response!=='valid-token'||used.has(d.response))return Response.json({success:false});
+ used.add(d.response);return Response.json({success:true,hostname:'class.test',action:'student_feedback'});
+};
 db.db.exec(fs.readFileSync(new URL('../schema.sql',import.meta.url),'utf8'));
 db.db.exec("INSERT INTO feedback(category,subject,message) VALUES ('其他','旧课程','旧的反馈')");
 db.db.exec(fs.readFileSync(new URL('../migrations/001_teacher_dashboard.sql',import.meta.url),'utf8'));
@@ -27,7 +38,19 @@ const admin=await call({action:'login',username:'admin',password:pw});assert.equ
 const a=await call({action:'create_teacher',username:'teacher_a',display_name:'教师 A'},admin.cookie);assert.equal(a.status,201);
 const b=await call({action:'create_teacher',username:'teacher_b',display_name:'教师 B'},admin.cookie);assert.equal(b.status,201);
 const t1=await call({action:'login',username:'teacher_a',password:a.data.password}),t2=await call({action:'login',username:'teacher_b',password:b.data.password});assert.equal(t1.status,200);assert.equal(t2.status,200);
-const create=await student('/api/feedback',{category:'课堂问题',subject:'物理',message:'测试反馈'},submit);assert.equal(create.status,201);assert.match(create.data.tracking_token,/^[a-f0-9]{64}$/);
+const draft={category:'课堂问题',subject:'物理',message:'测试反馈'};
+const config=await feedbackConfig({env});assert.equal(config.status,200);assert.deepEqual(await config.json(),{sitekey:'mock-site-key'});
+assert.equal(feedbackConfig({env:{DB:db}}).status,503);
+assert.equal((await submit({request:req('/api/feedback',draft),env:{DB:db}})).status,503);
+assert.equal((await submit({request:req('/api/feedback',{...draft,turnstile_token:'valid-token'},'','https://other.test'),env})).status,403);
+assert.equal((await student('/api/feedback',draft,submit)).status,403);
+assert.equal(challengeCalls,0);
+for(const token of ['bad-token','wrong-host','wrong-action'])assert.equal((await student('/api/feedback',{...draft,turnstile_token:token},submit)).status,403);
+assert.equal((await student('/api/feedback',{...draft,turnstile_token:'network-error'},submit)).status,503);
+assert.equal(db.db.prepare('SELECT COUNT(*) AS n FROM feedback').get().n,1);
+const create=await student('/api/feedback',{...draft,turnstile_token:'valid-token'},submit);assert.equal(create.status,201);assert.match(create.data.tracking_token,/^[a-f0-9]{64}$/);
+assert.equal((await student('/api/feedback',{...draft,turnstile_token:'valid-token'},submit)).status,403);
+assert.equal(db.db.prepare('SELECT COUNT(*) AS n FROM feedback').get().n,2);
 assert.equal((await call(null,t1.cookie)).data.stats.total,0);
 assert.equal((await call({action:'assign',id:2,teacher_id:t1.data.user.id},admin.cookie)).status,200);
 assert.equal((await call(null,t1.cookie)).data.feedback.length,1);
@@ -45,4 +68,4 @@ assert.equal((await call({action:'reply',id:1,body:'旧反馈'},admin.cookie)).s
 assert.equal((await call({action:'set_active',id:t1.data.user.id,active:false},admin.cookie)).status,200);
 assert.equal((await call(null,t1.cookie)).status,401);
 assert.equal((await call({action:'logout'},admin.cookie)).status,200);assert.equal((await call(null,admin.cookie)).status,401);
-console.log('PASS: migration + old feedback, student submission/receipt, authentication, origin check, access isolation, assignment, notes/replies, status, deactivation, logout');
+console.log('PASS: Turnstile fail-closed, hostname/action, replay (mock Siteverify), migration + old feedback, student submission/receipt, authentication, origin check, access isolation, assignment, notes/replies, status, deactivation, logout');
