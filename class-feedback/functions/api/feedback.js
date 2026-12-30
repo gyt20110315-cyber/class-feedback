@@ -23,7 +23,7 @@ export async function onRequestPost({request,env}){
       body:JSON.stringify({secret:env.TURNSTILE_SECRET_KEY,response:token}),
       signal:AbortSignal.timeout(8000)
     });
-    if(!verify.ok)return fail('验证服务暂不可用（HTTP '+verify.status+'），请稍后重试。',503);
+    if(!verify.ok){let codes=[];try{const v=await verify.json();codes=Array.isArray(v['error-codes'])?v['error-codes'].filter(c=>['missing-input-secret','invalid-input-secret','missing-input-response','invalid-input-response','bad-request','timeout-or-duplicate','internal-error'].includes(c)):[]}catch{}return fail('验证服务暂不可用 (HTTP '+verify.status+'; '+(codes.join(',')||'unknown')+')，请稍后重试。',503);}
     const result=await verify.json();
     if(!result.success||result.hostname!==new URL(request.url).hostname||result.action!==action)
       return fail('人机验证未通过或已过期，请重新验证。',403);
