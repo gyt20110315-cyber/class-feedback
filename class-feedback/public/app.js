@@ -5,7 +5,8 @@ const submit=form.querySelector('button[type=submit]');
 const receipt=document.querySelector('#receipt');
 const code=document.querySelector('#receiptCode');
 const notice=document.querySelector('#verificationStatus');
-let widget=null,token='',sending=false;
+let token='',sending=false,config=null,configBusy=false;
+const verifyRetry=document.querySelector('#verificationRetry');
 const L=(zh,en)=>window.EchoLanguage?.L(zh,en)??zh;
 const recipient=form.elements.recipient,recipientStatus=document.querySelector('#recipientStatus');
 let recipientsReady=false,restoredRecipient='';
@@ -34,6 +35,7 @@ function setRecipients(data){
  if(!data||!Array.isArray(data.teachers)||typeof data.admin!=='boolean')throw Error('Recipient list unavailable');
  const option=(value,label)=>{const e=document.createElement('option');e.value=value;e.textContent=label;return e};
  const selected=restoredRecipient||recipient.value;
+ recipientStatus.textContent='';
  recipient.replaceChildren(option('',L('请选择收件人','Choose a recipient')));
  if(data.admin)recipient.append(option('admin',L('管理员（仅管理员可见）','Administrator (admin only)')));
  const names=new Map();for(const t of data.teachers)names.set(t.name,(names.get(t.name)||0)+1);
@@ -45,32 +47,34 @@ function setRecipients(data){
  restoredRecipient='';sync();
 }
 message.addEventListener('input',()=>{document.querySelector('#count').textContent=message.value.length+' / 2000'});
-function clearVerification(text){
-  token='';notice.textContent=text;sync();
-}
+const verifier=window.EchoVerification.create({target:'#verification',onState(state,value,error){
+ token=value;verifyRetry.hidden=!['failed','expired'].includes(state);
+ const messages={
+ loading:['正在加载人机验证…','Loading verification…'],
+ interactive:['请完成人机验证。','Complete the verification challenge.'],
+ verified:['验证通过','Verified'],
+ expired:['验证已过期，请重新验证。','Verification expired. Retry to continue.'],
+ failed:['验证暂未完成，请重试。已填写的内容不会丢失。','Verification could not complete. Retry; your input is preserved.']
+ };
+ notice.textContent=L(...messages[state]);if(error)console.warn('Turnstile:',error);sync();
+}});
+function widgetOptions(){return {language:window.EchoLanguage?.widgetLanguage||'auto',sitekey:config.sitekey,action:'student_feedback',appearance:'interaction-only',size:'flexible'}}
 async function initVerification(){
-  clearVerification('正在加载人机验证…');
-  try{
-    const response=await fetch('/api/feedback',{cache:'no-store'});
-    const config=await response.json();
-    if(!response.ok||!config.sitekey)throw Error(config.error||'验证服务暂不可用');
-    setRecipients(config.recipients);
-    if(!window.turnstile){
-      await new Promise((resolve,reject)=>{
-        const script=document.createElement('script');
-        script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-        script.onload=resolve;script.onerror=reject;document.head.append(script);
-      });
-    }
-    widget=window.turnstile.render('#verification',{language:window.EchoLanguage?.widgetLanguage||'auto',
-      sitekey:config.sitekey,action:'student_feedback',appearance:'interaction-only',size:'flexible',
-      'response-field':false,
-      callback:value=>{token=value;notice.textContent='验证通过';sync()},
-      'expired-callback':()=>{clearVerification('验证已过期，正在重新验证。');if(widget!==null)window.turnstile.reset(widget)},
-      'error-callback':errorCode=>{console.warn('Turnstile verification error:',errorCode);clearVerification('验证失败，请刷新页面重试。')}
-    });
-  }catch{if(!recipientsReady)recipientStatus.textContent=L('无法加载收件人，请刷新页面重试。','Unable to load recipients. Refresh to retry.');clearVerification('无法加载人机验证，请检查网络并刷新页面。')}
+ if(configBusy)return;
+ configBusy=true;config=null;token='';verifyRetry.hidden=true;notice.textContent=L('正在加载人机验证…','Loading verification…');sync();
+ const ready=window.EchoVerification.load();ready.catch(()=>{});
+ try{
+  const data=await window.EchoVerification.fetchJSON('/api/feedback',{cache:'no-store'});
+  if(!data.sitekey)throw Error('config');
+  setRecipients(data.recipients);config=data;
+  await verifier.start(widgetOptions(),ready);
+ }catch{
+  recipientsReady=false;recipient.disabled=true;recipientStatus.textContent=L('无法加载收件人，请点击下方重试。','Unable to load recipients. Use Retry below.');
+  notice.textContent=L('无法加载验证配置，请重试。','Unable to load verification settings. Retry.');
+  verifyRetry.hidden=false;sync();
+ }finally{configBusy=false}
 }
+verifyRetry.onclick=()=>{if(sending||configBusy)return;if(config)verifier.restart();else initVerification()};
 form.addEventListener('submit',event=>{
  event.preventDefault();if(!token||sending||!recipientsReady||!recipient.value||!form.reportValidity())return;
  if(ambiguous&&!window.confirm(L('上次提交结果不确定，继续可能重复发送。确认继续？','The previous result is uncertain. Sending again may duplicate it. Continue?')))return;
@@ -85,14 +89,14 @@ confirmSend.onclick=async()=>{
   try{
     const response=await fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...snapshot,turnstile_token:token})});
     const data=await response.json();
-    if(!response.ok){if(response.status===409){recipientsReady=false;recipient.disabled=true;recipientStatus.textContent=L('收件人已变更，请刷新并重新选择；若需保留内容可先开启临时草稿。','Recipient changed. Refresh and choose again; enable temporary draft to keep your text.');}if(response.status>=500)ambiguous=true;throw Error(data.error||'提交失败，请稍后重试。');}
+    if(!response.ok){if(response.status===409){config=null;recipientsReady=false;recipient.disabled=true;recipientStatus.textContent=L('收件人已变更，请重试并重新选择。','Recipient changed. Retry and choose again.');}if(response.status>=500)ambiguous=true;throw Error(data.error||'提交失败，请稍后重试。');}
     if(!/^[a-f0-9]{64}$/.test(data.tracking_token||'')){ambiguous=true;throw Error('反馈可能已提交，但未收到查询凭证。请勿立即重复发送。')}
     form.reset();restoredRecipient='';removeDraft();guidance();draftNotice.textContent='';ambiguous=false;receiptSaved=false;
     code.value=data.tracking_token;receipt.hidden=false;
     document.querySelector('#count').textContent='0 / 2000';
     status.textContent='反馈已发送，谢谢你认真表达。';
   }catch(error){if(error instanceof TypeError||error instanceof SyntaxError)ambiguous=true;status.textContent=ambiguous?L('提交结果不确定，请勿立即重复发送。','Submission status uncertain. Do not immediately resend.'):error.message||'提交失败。'}
-  finally{sending=false;form.inert=false;clearVerification('正在重新验证…');if(widget!==null)window.turnstile.reset(widget);sync()}
+  finally{sending=false;form.inert=false;token='';if(config)verifier.restart();else{verifier.stop();verifyRetry.hidden=false;notice.textContent=L('请重试以更新收件人。','Retry to reload recipients.')}sync()}
 };
 document.querySelector('#copyReceipt').addEventListener('click',async()=>{
   if(!code.value)return;

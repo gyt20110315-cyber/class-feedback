@@ -3,7 +3,7 @@ import {insightApi,renderUpdates} from './lesson-insights.js';
 const $=id=>document.getElementById(id);
 switcher();
 const form=$('assessment'),course=$('course'),group=$('group'),submit=$('submitRating');
-let catalog=null,current=null,widget=null,token='',generation=0,sending=false,scriptPromise;
+let catalog=null,current=null,token='',generation=0,sending=false;
 const memoryKeys=new Map();
 function node(tag,value,cls){const e=document.createElement(tag);if(value!=null)e.textContent=value;if(cls)e.className=cls;return e}
 function notice(id,message,kind=''){const e=$(id);e.textContent=message;e.className='notice '+kind}
@@ -25,31 +25,25 @@ function completed(id){try{return localStorage.getItem('class-lesson-done:'+id)=
 function remember(id){try{localStorage.setItem('class-lesson-done:'+id,'1')}catch{}}
 function updateProgress(){const bar=$('v31Progress'),label=$('v31ProgressText');if(!bar||!label)return;const root=$('questions'),total=new Set([...root.querySelectorAll('input[type=radio]')].map(x=>x.name)).size,done=root.querySelectorAll('input[type=radio]:checked').length;bar.max=total||1;bar.value=done;label.textContent=L('已评价 ','Rated ')+done+' / '+total;}
 function sync(){updateProgress();submit.disabled=sending||!token||!current||!form.checkValidity()}
-function removeWidget(){token='';if(widget!==null&&window.turnstile){try{window.turnstile.remove(widget)}catch{}}widget=null;$('challenge').replaceChildren();sync()}
-function loadTurnstile(){
-  if(window.turnstile?.render)return Promise.resolve();
-  if(scriptPromise)return scriptPromise;
-  scriptPromise=new Promise((resolve,reject)=>{
-    const script=document.createElement('script');
-    window.onLessonTurnstileReady=()=>{clearTimeout(timer);resolve();delete window.onLessonTurnstileReady};
-    const timer=setTimeout(()=>{delete window.onLessonTurnstileReady;script.remove();reject(Error(L('验证服务加载超时','Verification timed out')))},15000);
-    script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onLessonTurnstileReady';
-    script.onerror=()=>{clearTimeout(timer);delete window.onLessonTurnstileReady;script.remove();reject(Error(L('验证脚本加载失败','Verification script failed')))};
-    script.async=true;document.head.append(script);
-  }).catch(e=>{scriptPromise=null;throw e});return scriptPromise;
+const verifyRetry=$('verificationRetry');
+const verifier=window.EchoVerification.create({target:'#challenge',onState(state,value,error){
+ token=value;verifyRetry.hidden=!['failed','expired'].includes(state);
+ const messages={
+ loading:['正在加载人机验证…','Loading verification…'],
+ interactive:['请完成人机验证。','Complete the verification challenge.'],
+ verified:['验证通过','Verified'],
+ expired:['验证已过期，请重新验证。','Verification expired. Retry to continue.'],
+ failed:['验证暂未完成，请重试。已填写的内容不会丢失。','Verification could not complete. Retry; your input is preserved.']
+ };
+ notice('verificationStatus',L(...messages[state]),state==='verified'?'ok':state==='failed'?'error':'');
+ if(error)console.warn('Turnstile:',error);sync();
+}});
+function removeWidget(){token='';verifier.stop();verifyRetry.hidden=true;sync()}
+async function initVerification(version,pending){
+ if(generation!==version||!current)return;
+ await verifier.start({language:window.EchoLanguage?.widgetLanguage||'auto',sitekey:catalog.sitekey,action:'lesson_understanding',appearance:'always',size:'flexible'},pending);
 }
-async function initVerification(version){
-  token='';sync();notice('verificationStatus',L('正在加载人机验证…','Loading verification…'));
-  try{
-    if(!catalog.sitekey)throw Error(L('人机验证尚未配置','Verification is not configured'));
-    await loadTurnstile();if(generation!==version||!current)return;
-    widget=window.turnstile.render('#challenge',{language:window.EchoLanguage?.widgetLanguage||'auto',sitekey:catalog.sitekey,action:'lesson_understanding',appearance:'always',size:'flexible','response-field':false,
-      callback:v=>{if(generation!==version)return;token=v;notice('verificationStatus',L('验证通过','Verified'),'ok');sync()},
-      'expired-callback':()=>{if(generation!==version)return;token='';sync();notice('verificationStatus',L('验证已过期，正在重新验证','Verification expired. Retrying'));if(widget!==null)window.turnstile.reset(widget)},
-      'error-callback':code=>{if(generation!==version)return;token='';sync();notice('verificationStatus',L('验证失败，请刷新后重试（','Verification failed. Refresh and retry (')+code+'）','error');console.error('Turnstile:',code)}
-    });
-  }catch(e){if(generation===version){notice('verificationStatus',e.message+L('，请刷新后重试。','. Refresh and retry.'),'error');console.error(e)}}
-}
+verifyRetry.onclick=()=>{if(!sending&&current)initVerification(generation)};
 function showDone(){form.hidden=true;$('done').hidden=false;removeWidget()}
 function render(lesson){
   $('lessonTitle').textContent=lesson.title;$('lessonMeta').textContent='AE · '+groupName(lesson.group_code)+(lesson.baseline_id?' · '+L('复讲评价','Follow-up'):'');
@@ -69,6 +63,7 @@ async function loadLesson(){
   const version=++generation;current=null;$('teacherUpdates').hidden=true;removeWidget();form.reset();form.hidden=true;$('done').hidden=true;notice('result','');
   if(!course.value||!group.value){notice('loadStatus',L('请选择你所在的课程和小组。','Select your course and group.'));return}
   notice('loadStatus',L('正在加载本节课…','Loading lesson…'));
+ const ready=window.EchoVerification.load();ready.catch(()=>{});
   insightApi('?view=updates&course='+encodeURIComponent(course.value)+'&group='+encodeURIComponent(group.value)).then(d=>{if(generation===version)renderUpdates($('teacherUpdates'),d.updates)}).catch(()=>{if(generation===version){$('teacherUpdates').hidden=false;$('teacherUpdates').textContent=L('教师回应暂不可用。','Teacher updates are temporarily unavailable.')}});
   try{
     const d=await api('?view=current&course='+encodeURIComponent(course.value)+'&group='+encodeURIComponent(group.value));
@@ -76,7 +71,7 @@ async function loadLesson(){
     if(!d.lesson){notice('loadStatus',L('这个小组目前没有待评价的课次，请等待老师发布。','No active lesson for this group. Please wait for your teacher.'));return}
     current=d.lesson;key(current.id);notice('loadStatus','');
     if(completed(current.id)){showDone();return}
-    render(current);await initVerification(version);
+    render(current);await initVerification(version,ready);
   }catch(e){if(generation===version)notice('loadStatus',errorText(e.message),'error')}
 }
 course.onchange=group.onchange=loadLesson;
@@ -88,7 +83,7 @@ form.onsubmit=async e=>{
   try{
     await api('',{action:'respond',lesson_id:lesson.id,browser_key:key(lesson.id),ratings:lesson.points.map(p=>({position:p.position,rating:Number(fields.get('p'+p.position))})),comment:String(fields.get('comment')||''),turnstile_token:token});
     remember(lesson.id);if(generation===version){notice('result','');showDone()}
-  }catch(e){if(generation===version){notice('result',errorText(e.message),'error');token='';if(widget!==null)window.turnstile.reset(widget)}}
+  }catch(e){if(generation===version){notice('result',errorText(e.message),'error');token='';verifier.restart()}}
   finally{sending=false;course.disabled=group.disabled=false;sync()}
 };
 (async()=>{
