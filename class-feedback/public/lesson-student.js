@@ -23,7 +23,8 @@ function key(id){
 }
 function completed(id){try{return localStorage.getItem('class-lesson-done:'+id)==='1'}catch{return false}}
 function remember(id){try{localStorage.setItem('class-lesson-done:'+id,'1')}catch{}}
-function sync(){submit.disabled=sending||!token||!current||!form.checkValidity()}
+function updateProgress(){const bar=$('v31Progress'),label=$('v31ProgressText');if(!bar||!label)return;const root=$('questions'),total=new Set([...root.querySelectorAll('input[type=radio]')].map(x=>x.name)).size,done=root.querySelectorAll('input[type=radio]:checked').length;bar.max=total||1;bar.value=done;label.textContent=L('已评价 ','Rated ')+done+' / '+total;}
+function sync(){updateProgress();submit.disabled=sending||!token||!current||!form.checkValidity()}
 function removeWidget(){token='';if(widget!==null&&window.turnstile){try{window.turnstile.remove(widget)}catch{}}widget=null;$('challenge').replaceChildren();sync()}
 function loadTurnstile(){
   if(window.turnstile?.render)return Promise.resolve();
