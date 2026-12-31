@@ -1,0 +1,4 @@
+/* Retry is a secondary action, never an alternative to verification. */
+.echo-verify-retry[hidden]{display:none!important}
+.echo-verify-retry:not([hidden]){display:inline-flex;align-items:center;justify-content:center;width:auto;margin:0 0 12px;padding:9px 15px;border:1px solid currentColor;border-radius:12px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.echo-verify-retry:focus-visible{outline:2px solid currentColor;outline-offset:3px}

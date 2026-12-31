@@ -17,3 +17,10 @@
 @media(prefers-reduced-motion:reduce){.v31-nav a{transition:none}.v31-nav a:hover{transform:none}}
 
 #filter{flex-wrap:wrap} #filter input[type=checkbox]{width:1rem;height:1rem;accent-color:#398e88} #filter label{display:flex;align-items:center;gap:6px} #filter input,#filter select{max-width:100%} .v31-preview button{width:auto}
+
+/* V3.1.1 recipient picker: use existing glass-theme variables. */
+.recipient-field{display:grid;gap:8px}
+.recipient-field select{width:100%;min-height:44px;padding:10px 12px;font:inherit;color:var(--v301-ink);background:var(--v301-input);border:1px solid var(--v301-line);border-radius:12px}
+.recipient-field select:disabled{opacity:.7}
+#recipientHelp,#recipientStatus{margin:6px 0 12px}
+#v311RecipientFilter[hidden]{display:none!important}

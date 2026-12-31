@@ -7,6 +7,7 @@ let lang='zh';
 try{lang=localStorage.getItem(key)==='en'?'en':'zh'}catch{}
 const L=(zh,en)=>lang==='en'?en:zh;
 const strings=Object.assign(Object.create(null),{
+ '收件人列表暂不可用，请刷新页面。':'Recipient list unavailable. Refresh and try again.','请选择反馈收件人。':'Choose a feedback recipient.','收件人已停用或不存在，请刷新后重新选择。':'Recipient disabled or unavailable. Refresh and choose again.','无效收件人筛选':'Invalid recipient filter','反馈不存在或为管理员专属反馈，不可转发。':'Feedback not found or administrator-only; forwarding is not allowed.',
 
  '无效类型':'Invalid category','无效日期范围':'Invalid date range','无效筛选':'Invalid filters','课程不存在或无权限':'Course not found or access denied','读取失败，请检查 V3.1 数据库迁移':'Read failed. Check the V3.1 migration.','无效批量选择':'Invalid batch selection','选择已变更或无权限，请刷新列表后再试':'Selection changed or access denied. Refresh and retry.','模板名称或内容无效':'Invalid template title or content','模板最多保存 50 条':'Maximum 50 templates','模板不存在或无权限':'Template not found or access denied','操作失败，请检查 V3.1 数据库迁移':'Action failed. Check the V3.1 migration.',
  '课堂回声':'Classroom Echo','◒ 课堂回声':'◒ Classroom Echo','教师入口 ↗':'Teacher sign-in ↗','让每个问题':'Every question','都被听见。':'deserves to be heard.',
