@@ -20,7 +20,7 @@ async function api(query='',data){
  if(!res.ok){if(res.status===401&&user){user=null;showLogin()}throw Error(body.error||'请求失败')}return body;
 }
 function showLogin(){resetSelection();user=null;loadVersion++;$('login').hidden=false;$('dashboard').hidden=true;if($('detail').open)$('detail').close();$('list').replaceChildren();$('teachers').replaceChildren();$('detailContent').replaceChildren();$('password').textContent='';$('credential').hidden=true;}
-function showDashboard(){ $('login').hidden=true;$('dashboard').hidden=false;$('name').textContent=user.display_name;$('role').textContent=user.role==='admin'?'管理员':'教师';$('initial').textContent=user.display_name[0]||'教';$('teacherNav').hidden=user.role!=='admin';view='feedback';switchView('feedback');}
+function showDashboard(){ $('login').hidden=true;$('dashboard').hidden=false;$('name').textContent=user.display_name;$('role').textContent=user.role==='admin'?'管理员':'教师';$('initial').textContent=user.display_name[0]||'教';$('teacherNav').hidden=user.role!=='admin';$('v311RecipientFilter').hidden=user.role!=='admin';$('v311RecipientFilter').value='';view='feedback';switchView('feedback');}
 async function run(fn,target='notice'){try{$(target).textContent='';await fn()}catch(e){$(target).textContent=e.message}}
 $('loginForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,b=form.querySelector('button');b.disabled=true;await run(async()=>{user=(await api('',{action:'login',...Object.fromEntries(new FormData(form))})).user;form.reset();showDashboard()},'loginMessage');b.disabled=false};
 $('logout').onclick=()=>run(async()=>{await api('',{action:'logout'});showLogin()});
@@ -32,13 +32,13 @@ function cell(row,text){const td=el('td',text);row.append(td);return td}
 function empty(tbody,span,text){const row=el('tr'),td=cell(row,text);td.colSpan=span;td.className='empty';tbody.append(row)}
 async function load(){
  const version=++loadVersion;resetSelection();
- const q=new URLSearchParams({page:String(page),q:$('query').value,status:$('filterStatus').value,category:$('v31Category')?.value||'',subject:$('v31Subject')?.value||'',days:$('v31Days')?.value||'0',priority:$('v31Priority')?.checked?'1':'0'});
+ const q=new URLSearchParams({page:String(page),q:$('query').value,status:$('filterStatus').value,category:$('v31Category')?.value||'',subject:$('v31Subject')?.value||'',days:$('v31Days')?.value||'0',priority:$('v31Priority')?.checked?'1':'0',recipient:user.role==='admin'?$('v311RecipientFilter').value:''});
  const d=await api('?'+q);
  if(version!==loadVersion||!user||view!=='feedback')return;
  for(const k of ['total','pending','processing','completed'])$(k).textContent=d.stats[k];
  const tbody=$('list');tbody.replaceChildren();pageItems=d.feedback;
  if(!d.feedback.length)empty(tbody,5,'没有符合条件的反馈');
- for(const f of d.feedback){const row=el('tr'),first=cell(row);const check=el('input');check.type='checkbox';check.className='v31-select';check.value=f.id;check.setAttribute('aria-label',L('选择反馈 ','Select feedback ')+f.id);check.onchange=()=>{if(check.checked&&batchSelection.size<20)batchSelection.set(f.id,f.status);else batchSelection.delete(f.id);selectionState()};first.append(check);first.append(el('strong',f.subject||(window.EchoLanguage?.category(f.category)??f.category)),el('p',f.message,'snippet'));cell(row,f.teacher_name||(window.EchoLanguage?.t('未分配')??'未分配'));cell(row).append(el('span',labels[f.status]||f.status,'tag '+f.status));cell(row,fmt(f.created_at));cell(row).append(button('详情',()=>run(()=>detail(f.id))));tbody.append(row)}
+ for(const f of d.feedback){const row=el('tr'),first=cell(row);const check=el('input');check.type='checkbox';check.className='v31-select';check.value=f.id;check.setAttribute('aria-label',L('选择反馈 ','Select feedback ')+f.id);check.onchange=()=>{if(check.checked&&batchSelection.size<20)batchSelection.set(f.id,f.status);else batchSelection.delete(f.id);selectionState()};first.append(check);first.append(el('strong',f.subject||(window.EchoLanguage?.category(f.category)??f.category)),el('p',f.message,'snippet'));cell(row,f.recipient_is_admin?L('管理员专属','Administrator only'):f.teacher_name||(window.EchoLanguage?.t('未分配')??'未分配'));cell(row).append(el('span',labels[f.status]||f.status,'tag '+f.status));cell(row,fmt(f.created_at));cell(row).append(button('详情',()=>run(()=>detail(f.id))));tbody.append(row)}
  selectionState();$('pageInfo').textContent='共 '+d.count+' 条 · 第 '+d.page+' 页';$('prev').disabled=page<=1;$('next').disabled=page*d.limit>=d.count;
 }
 async function loadTeachers(){
@@ -69,7 +69,8 @@ async function detail(id,open=true){
  selected=id;const f=d.feedback,root=$('detailContent');root.replaceChildren();$('detailMessage').textContent='';
  root.append(el('p',[(window.EchoLanguage?.category(f.category)??f.category),f.subject,fmt(f.created_at)].filter(Boolean).join(' · '),'muted'),el('div',f.message,'detail-body'));
  const actions=el('div',null,'detail-actions'),state=select(Object.entries(labels),f.status);actions.append(el('span','状态'),state,button('更新状态',()=>run(async()=>{await api('',{action:'status',id,status:state.value});await detail(id,false);await load();$('detailMessage').textContent='状态已更新'},'detailMessage')));
- if(user.role==='admin'){const options=[['','未分配'],...teachers.filter(x=>x.role==='teacher'&&(x.active||x.id===f.teacher_id)).map(x=>[String(x.id),x.display_name+(x.active?'':(window.EchoLanguage?.L('（停用）',' (disabled)')??'（停用）'))])];const assign=select(options,String(f.teacher_id||''));actions.append(el('span','负责人'),assign,button('分配',()=>run(async()=>{await api('',{action:'assign',id,teacher_id:assign.value?Number(assign.value):null});await detail(id,false);await load();$('detailMessage').textContent='分配已更新'},'detailMessage')))}
+ if(user.role==='admin'&&f.recipient_is_admin){actions.append(el('span',L('管理员专属反馈 · 不可转发给教师','Administrator-only feedback · cannot assign to teachers')))}
+ if(user.role==='admin'&&!f.recipient_is_admin){const options=[['','未分配'],...teachers.filter(x=>x.role==='teacher'&&(x.active||x.id===f.teacher_id)).map(x=>[String(x.id),x.display_name+(x.active?'':(window.EchoLanguage?.L('（停用）',' (disabled)')??'（停用）'))])];const assign=select(options,String(f.teacher_id||''));actions.append(el('span','负责人'),assign,button('分配',()=>run(async()=>{await api('',{action:'assign',id,teacher_id:assign.value?Number(assign.value):null});await detail(id,false);await load();$('detailMessage').textContent='分配已更新'},'detailMessage')))}
  root.append(actions,thread('内部备注（学生不可见）',d.notes,'note'),thread('学生可见回复',d.replies,'reply',Boolean(f.can_reply)));
  if(open&&!$('detail').open)$('detail').showModal();
 }
