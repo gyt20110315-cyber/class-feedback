@@ -47,10 +47,16 @@ export async function onRequestGet({request,env}){
  const status=url.searchParams.get('status')||'',q=(url.searchParams.get('q')||'').slice(0,100),page=Math.max(1,Math.min(10000,Math.floor(Number(url.searchParams.get('page')))||1)),limit=30;
  let where=cond,args=[...params];
  if(status){if(!statuses.includes(status))return fail('无效状态');where+=' AND f.status=?';args.push(status);}
+ const category=url.searchParams.get('category')||'',days=Number(url.searchParams.get('days')||0),priority=url.searchParams.get('priority')==='1',subject=(url.searchParams.get('subject')||'').slice(0,80);
+ if(category){if(!['课堂问题','作业与考试','学习建议','其他'].includes(category))return fail('无效类型');where+=' AND f.category=?';args.push(category);}
+ if(![0,7,30,90].includes(days))return fail('无效日期范围');
+ if(days){where+=' AND f.created_at>=datetime(\'now\',?)';args.push('-'+days+' days');}
+ if(subject){where+=' AND instr(f.subject,?)>0';args.push(subject);}
+ if(priority)where+=" AND f.status IN ('pending','processing')";
  if(q){where+=' AND (instr(f.message,?)>0 OR instr(f.subject,?)>0 OR instr(f.category,?)>0)';args.push(q,q,q);}
  const [stats,list,count]=await db.batch([
  db.prepare("SELECT COUNT(*) AS total,COALESCE(SUM(f.status='pending'),0) AS pending,COALESCE(SUM(f.status='processing'),0) AS processing,COALESCE(SUM(f.status='completed'),0) AS completed,COALESCE(SUM(date(f.created_at,'+8 hours')=date('now','+8 hours')),0) AS today FROM feedback f WHERE "+cond).bind(...params),
- db.prepare('SELECT f.id,f.category,f.subject,substr(f.message,1,160) AS message,f.created_at,f.status,f.teacher_id,t.display_name AS teacher_name FROM feedback f LEFT JOIN teachers t ON t.id=f.teacher_id WHERE '+where+' ORDER BY f.id DESC LIMIT ? OFFSET ?').bind(...args,limit,(page-1)*limit),
+ db.prepare('SELECT f.id,f.category,f.subject,substr(f.message,1,160) AS message,f.created_at,f.status,f.teacher_id,t.display_name AS teacher_name FROM feedback f LEFT JOIN teachers t ON t.id=f.teacher_id WHERE '+where+(priority?" ORDER BY CASE f.status WHEN 'pending' THEN 0 ELSE 1 END,f.created_at ASC,f.id ASC LIMIT ? OFFSET ?":' ORDER BY f.id DESC LIMIT ? OFFSET ?')).bind(...args,limit,(page-1)*limit),
  db.prepare('SELECT COUNT(*) AS count FROM feedback f WHERE '+where).bind(...args)]);
  return json({user:u,stats:stats.results[0],feedback:list.results,count:count.results[0].count,page,limit});
  }catch{return fail('读取失败，请检查数据库迁移',500);}

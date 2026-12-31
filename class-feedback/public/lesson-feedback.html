@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>课堂理解度 · 课堂回声</title><link rel="stylesheet" href="/lesson.css"></head>
-<body data-title-en="Lesson understanding · Classroom Echo" class="student-page"><header class="site-head"><a class="brand" href="/"><span data-en="◒ Classroom Echo">◒ 课堂回声</span></a><a href="/"><span data-en="General feedback ↗">普通反馈 ↗</span></a></header>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>课堂理解度 · 课堂回声</title><link rel="stylesheet" href="/lesson.css"><link rel="stylesheet" href="/echo-v3.css?v=300" data-echo-v3-style><link rel="stylesheet" href="/echo-v301.css?v=301" data-echo-v301-style><script src="/echo-v301.js?v=301" data-echo-v301-theme></script><link rel="stylesheet" href="/echo-v31.css?v=310"></head>
+<body data-echo-v3="lesson-student" data-title-en="Lesson understanding · Classroom Echo" class="student-page"><header class="site-head"><a class="brand" href="/"><span data-en="◒ Classroom Echo">◒ 课堂回声</span></a><a href="/"><span data-en="General feedback ↗">普通反馈 ↗</span></a></header>
 <main class="student-main">
 <section class="student-intro"><span class="eyebrow"><span data-en="Lesson understanding">课堂理解度</span></span><h1><span data-en="Didn’t understand?">没听懂，</span><br><span data-en="It is okay to say so.">也可以放心说。</span></h1><p><span data-en="Tell us how well you understood today’s lesson. No name or raised hand needed. Your teacher sees group results and can adjust the next lesson.">选出这节课你真正理解的程度。不用写名字，也不用举手。老师会看到班级的整体情况，并据此调整下一节课。</span></p></section>
 <section class="card student-card">
@@ -9,7 +9,7 @@
 <p id="loadStatus" class="notice" role="status"><span data-en="Loading courses…">正在加载课程…</span></p>
 <form id="assessment" hidden>
 <div class="lesson-title"><span id="lessonMeta" class="eyebrow"></span><h2 id="lessonTitle"></h2></div>
-<div id="questions"></div>
+<div class="v31-progress"><progress id="v31Progress" max="1" value="0" aria-label="Rating progress"></progress><span id="v31ProgressText" role="status"></span></div><div id="questions"></div>
 <label class="comment-label"><span data-en="Anything else your teacher should know?">还有什么想让老师知道？ </span><small><span data-en="Optional">选填</span></small><textarea name="comment" maxlength="500" placeholder="例如：希望老师下节课再举一个例子。请勿填写姓名等个人信息。" data-en-placeholder="Example: Another example next lesson. Do not include personal information."></textarea></label>
 <div id="challenge"></div><p id="verificationStatus" class="notice" role="status"></p>
 <button class="primary wide" type="submit" id="submitRating" disabled><span data-en="Submit ratings">提交我的理解度</span></button>
@@ -17,4 +17,4 @@
 <p id="result" class="notice" role="status" aria-live="polite"></p>
 <div id="done" class="success" hidden><strong><span data-en="Thank you for sharing honestly.">谢谢你真实表达。</span></strong><p><span data-en="Your ratings are recorded. Your teacher can see the summary.">你的评价已记录，老师可以看到汇总情况。</span></p><a href="/"><span data-en="Send general feedback">还想说点别的？填写普通反馈</span></a></div>
 </section><section id="teacherUpdates" class="card teacher-updates" hidden></section></main><footer><span data-en="It is okay to have questions. Sharing them is part of learning.">没有理解并不是错误。表达问题，就是学习的一部分。</span></footer>
-<script src="/echo-language.js?v=251"></script><script type="module" src="/lesson-student.js"></script></body></html>
+<script src="/echo-language.js?v=310"></script><script type="module" src="/lesson-student.js?v=310"></script></body></html>

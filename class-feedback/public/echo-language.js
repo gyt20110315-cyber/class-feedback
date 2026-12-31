@@ -8,6 +8,7 @@ try{lang=localStorage.getItem(key)==='en'?'en':'zh'}catch{}
 const L=(zh,en)=>lang==='en'?en:zh;
 const strings=Object.assign(Object.create(null),{
 
+ '无效类型':'Invalid category','无效日期范围':'Invalid date range','无效筛选':'Invalid filters','课程不存在或无权限':'Course not found or access denied','读取失败，请检查 V3.1 数据库迁移':'Read failed. Check the V3.1 migration.','无效批量选择':'Invalid batch selection','选择已变更或无权限，请刷新列表后再试':'Selection changed or access denied. Refresh and retry.','模板名称或内容无效':'Invalid template title or content','模板最多保存 50 条':'Maximum 50 templates','模板不存在或无权限':'Template not found or access denied','操作失败，请检查 V3.1 数据库迁移':'Action failed. Check the V3.1 migration.',
  '课堂回声':'Classroom Echo','◒ 课堂回声':'◒ Classroom Echo','教师入口 ↗':'Teacher sign-in ↗','让每个问题':'Every question','都被听见。':'deserves to be heard.',
  '课堂上没来得及问的问题，或者关于学习的想法，都可以写在这里。':'Share questions you could not ask in class, or ideas about your learning.',
  '评价本节课理解度 ↗':'Rate lesson understanding ↗','你的反馈将发送给老师。请避免填写不必要的个人信息。':'Your feedback goes to your teacher. Avoid unnecessary personal information.',
@@ -97,6 +98,7 @@ function staticText(){
  if(lang!=='en')return;
  document.title=document.title.split(' · ').map(t).join(' · ');
  textNodes(document.body);
+ document.querySelectorAll('[data-en]').forEach(e=>{if(e.tagName==='OPTION'&&!e.hasAttribute('value'))e.value=e.textContent;e.textContent=e.dataset.en;});
  document.querySelectorAll('[placeholder],[aria-label],[title]').forEach(attrs);
 }
 function lessonText(){

@@ -7,6 +7,7 @@ export async function onRequestPost({request,env}){
  const f=await env.DB.prepare('SELECT id,category,subject,status,created_at FROM feedback WHERE tracking_hash=?').bind(await digest(d.token)).first();
  if(!f)return fail('查询凭证无效',404);
  const {results}=await env.DB.prepare('SELECT body,created_at FROM feedback_replies WHERE feedback_id=? ORDER BY id').bind(f.id).all();
- return json({feedback:{category:f.category,subject:f.subject,status:f.status,created_at:f.created_at},replies:results});
+ const events=await env.DB.prepare('SELECT new_status AS status,created_at FROM feedback_status_events WHERE feedback_id=? ORDER BY id').bind(f.id).all();
+ return json({events:events.results,feedback:{category:f.category,subject:f.subject,status:f.status,created_at:f.created_at},replies:results});
  }catch{return fail('查询失败',500)}
 }

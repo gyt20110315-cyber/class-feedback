@@ -35,8 +35,34 @@ function renderSetup(){
   $('workspace').hidden=!model.course.teacher_id;
   $('courseLabel').textContent='AE · Advanced English'+(model.course.teacher_name?' · '+model.course.teacher_name:'');
 }
+let trendRows=[],trendGeneration=0;
+function clearTrend(){trendRows=[];trendGeneration++;$('v31TrendRows').replaceChildren();$('v31Export').disabled=true;$('v31TrendStatus').textContent=''}
+function setupTrend(){if(!$('v31TrendGroup'))return;const select=$('v31TrendGroup'),old=select.value;select.replaceChildren(new Option(L('全部小组','All groups'),''),...model.groups.map(g=>new Option(groupName(g.group_code),g.group_code)));select.value=old;clearTrend()}
+const percent=(x,n)=>n?Math.round(1000*x/n)/10:null;
+const showPercent=x=>x===null?'—':x+'%';
+const signed=x=>(x>0?'+':'')+x.toFixed(1);
+async function loadTrends(){
+ const generation=++trendGeneration;trendRows=[];$('v31Export').disabled=true;$('v31TrendRows').replaceChildren();$('v31TrendStatus').textContent=L('正在读取汇总…','Loading aggregate data…');
+ try{
+ const q=new URLSearchParams({view:'trend',course:model.course.id,group:$('v31TrendGroup').value,days:$('v31TrendDays').value});const r=await fetch('/api/v31?'+q,{credentials:'same-origin',cache:'no-store'}),d=await r.json();if(!r.ok)throw Error(d.error);if(generation!==trendGeneration)return;
+ trendRows=d.rows;const root=$('v31TrendRows'),lessons=new Map();
+ for(const x of trendRows){if(!lessons.has(x.id))lessons.set(x.id,[]);lessons.get(x.id).push(x)}
+ $('v31TrendStatus').textContent=lessons.size?L('最多显示最近 100 个课次；按知识点评价次数统计。','Up to 100 recent lessons; counts are point ratings.'):L('没有符合条件的数据。','No matching data.');
+ for(const rows of lessons.values()){
+ const first=rows[0],item=node('article',null,'v31-trend-item'),n=rows.reduce((a,x)=>a+x.n,0),yes=rows.reduce((a,x)=>a+x.yes,0),partial=rows.reduce((a,x)=>a+x.partial,0),no=n-yes-partial;
+ item.append(node('strong',groupName(first.group_code)+' · '+first.title),node('p',fmt(first.created_at)+' · '+(first.closed_at?L('已结束','Closed'):L('收集中','Open'))),node('p',L('知识点评价 ','Point ratings ')+n+' · '+L('完全理解 ','Understood ')+showPercent(percent(yes,n))));
+ if(n){const bar=node('div',null,'v31-bar');bar.setAttribute('aria-hidden','true');for(const count of [yes,partial,no]){const span=node('span');span.style.width=(100*count/n)+'%';bar.append(span)}item.append(bar);item.append(node('small',L('完全理解 / 部分理解 / 未理解：','Understood / partial / not understood: ')+[yes,partial,no].map(x=>showPercent(percent(x,n))).join(' / ')))}
+ if(first.baseline_id)for(const x of rows){const before=percent(x.baseline_yes,x.baseline_n),after=percent(x.yes,x.n);item.append(node('p',x.body+' · '+L('复讲前后完全理解：','Understood before / after: ')+showPercent(before)+' → '+showPercent(after)+(before!==null&&after!==null?' ('+signed(after-before)+' pp)':' · '+L('样本不足或知识点不匹配','Insufficient or unmatched data'))+' · n='+ (x.baseline_n??'—')+' / '+x.n))}
+ root.append(item);
+ }
+ $('v31Export').disabled=!trendRows.length;
+ }catch(e){if(generation===trendGeneration)$('v31TrendStatus').textContent=e.message||L('读取失败','Loading failed')}
+}
+function csvCell(value){let s=String(value??'');if(/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
+function exportTrends(){if(!trendRows.length)return;const columns=['lesson_id','created_at_utc','group','lesson_title','point_position','point','enrollment','valid_ratings','understood','partial','not_understood','understood_pct','baseline_id','baseline_valid_ratings','baseline_understood','baseline_understood_pct','difference_pp'];const rows=trendRows.map(x=>{const a=percent(x.yes,x.n),b=percent(x.baseline_yes,x.baseline_n);return [x.id,x.created_at,x.group_code,x.title,x.position,x.body,x.enrollment,x.n,x.yes,x.partial,x.no,a,x.baseline_id,x.baseline_n,x.baseline_yes,b,a!==null&&b!==null?Number((a-b).toFixed(1)):null]});const blob=new Blob(['\uFEFF'+[columns,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download='classroom-echo-teaching-aggregates.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+if($('v31TrendLoad')){$('v31TrendLoad').onclick=loadTrends;$('v31Export').onclick=exportTrends;$('v31TrendGroup').onchange=$('v31TrendDays').onchange=clearTrend}
 function renderEnrollment(){
-  const root=$('enrollmentFields');root.replaceChildren();
+  setupTrend();const root=$('enrollmentFields');root.replaceChildren();
   for(const g of model.groups){const label=node('label',null,'enrollment-row'),input=node('input');input.name=g.group_code;input.type='number';input.min='1';input.max='200';input.placeholder=L('留空','Optional');input.value=g.enrollment??'';label.append(node('span',groupName(g.group_code)+' · '+L('人数','Enrollment')),input);root.append(label)}
 }
 function renderHistory(){
