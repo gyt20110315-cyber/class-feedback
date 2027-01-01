@@ -115,3 +115,17 @@ body[data-echo-v3]{color:var(--v301-ink);background:
 
 [data-echo-v3] .echo-jump-form{display:none}
 @media(max-width:760px){[data-echo-v3] .echo-jump-form{display:inline-flex;align-items:center;min-height:42px;margin-top:14px;margin-inline-end:8px;padding:8px 15px;border:1px solid var(--v301-line);border-radius:999px;color:var(--v301-link);text-decoration:none;font-size:14px;font-weight:650}}
+
+/* V3.1.6: release number, same static markup across the public and teacher pages. */
+[data-echo-v3] .echo-release{
+ display:block;text-align:center;margin:12px auto 0;padding:0;
+ color:var(--v301-muted);font-family:system-ui,-apple-system,sans-serif;
+ font-size:12px;font-weight:500;letter-spacing:.065em;line-height:1.6;
+ font-variant-numeric:tabular-nums;
+}
+[data-echo-v3] .echo-release-footer{
+ margin:24px 0 0;padding:12px 0 0;border-top:1px solid var(--v301-line);
+}
+[data-echo-v3] .echo-release-footer .echo-release{margin-top:0}
+[data-echo-v3=home] footer{text-align:center}
+[data-echo-v3] .login-card .echo-release{margin-top:22px}
