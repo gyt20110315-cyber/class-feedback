@@ -10,7 +10,7 @@ class D1{
  async batch(stmts){this.db.exec('BEGIN');try{const result=stmts.map(s=>s.execute());this.db.exec('COMMIT');return result}catch(e){this.db.exec('ROLLBACK');throw e}}
 }
 const db=new D1(),env={DB:db,TURNSTILE_SITE_KEY:'mock-sitekey',TURNSTILE_SECRET_KEY:'mock-secret'};
-for(const path of ['schema.sql','migrations/001_teacher_dashboard.sql','migrations/002_lesson_understanding.sql'])db.db.exec(fs.readFileSync(new URL('../'+path,import.meta.url),'utf8'));
+for(const path of ['schema.sql','migrations/001_teacher_dashboard.sql','migrations/002_lesson_understanding.sql','migrations/003_lesson_insights.sql'])db.db.exec(fs.readFileSync(new URL('../'+path,import.meta.url),'utf8'));
 // Idempotent migration, existing accounts and feedback preserved.
 db.db.exec("INSERT INTO feedback(category,subject,message) VALUES('其他','old','old feedback')");
 db.db.exec(fs.readFileSync(new URL('../migrations/002_lesson_understanding.sql',import.meta.url),'utf8'));

@@ -1,3 +1,5 @@
+import {operations} from './echo-operations.js?v=320';
+import {renderOverview} from './echo-overview.js?v=317';
 import {collectFeedbackSelection,applyStatusBatches} from './echo-batch.js?v=313';
 const $=id=>document.getElementById(id);
 const labels={pending:'待处理',processing:'处理中',completed:'已完成'};
@@ -18,7 +20,7 @@ function selectionState(){
  $('v31SelectAll').disabled=unavailable||!activeCount||batchSelection.size===activeCount;
  $('v31BatchState').disabled=batchBusy||listBusy;
  for(const c of $('filter').querySelectorAll('input,select,button'))c.disabled=batchBusy;
- for(const id of ['refresh','feedbackNav','teacherNav','logout'])$(id).disabled=batchBusy;
+ for(const id of ['refresh','feedbackNav','teacherNav','monitorNav','logout'])$(id).disabled=batchBusy;
  $('prev').disabled=batchBusy||listBusy||staleFilters()||page<=1;$('next').disabled=batchBusy||listBusy||staleFilters()||page*activeLimit>=activeCount;
 }
 function resetSelection(){batchSelection.clear();pageItems=[];activeQuery='';activeCount=0;selectionState()}
@@ -62,14 +64,14 @@ async function api(query='',data){
  const body=await res.json().catch(()=>({error:'接口返回异常，请检查 Cloudflare Access 和数据库配置'}));
  if(!res.ok){if(res.status===401&&user){user=null;showLogin()}throw Error(body.error||'请求失败')}return body;
 }
-function showLogin(){user=null;loadVersion++;listBusy=false;resetSelection();$('login').hidden=false;$('dashboard').hidden=true;if($('detail').open)$('detail').close();$('list').replaceChildren();$('teachers').replaceChildren();$('detailContent').replaceChildren();$('password').textContent='';$('credential').hidden=true;}
-function showDashboard(){ $('login').hidden=true;$('dashboard').hidden=false;$('name').textContent=user.display_name;$('role').textContent=user.role==='admin'?'管理员':'教师';$('initial').textContent=user.display_name[0]||'教';$('teacherNav').hidden=user.role!=='admin';$('v311RecipientFilter').hidden=user.role!=='admin';$('v311RecipientFilter').value='';view='feedback';switchView('feedback');}
+function showLogin(){ops.stop();clearAccount();renderOverview(null);for(const k of ['total','pending','processing','completed'])$(k).textContent='—';user=null;loadVersion++;listBusy=false;resetSelection();$('login').hidden=false;$('dashboard').hidden=true;if($('detail').open)$('detail').close();$('list').replaceChildren();$('teachers').replaceChildren();$('detailContent').replaceChildren();$('password').textContent='';$('credential').hidden=true;}
+function showDashboard(){ $('login').hidden=true;$('dashboard').hidden=false;$('name').textContent=user.display_name;$('role').textContent=user.role==='admin'?'管理员':'教师';$('initial').textContent=user.display_name[0]||'教';$('teacherNav').hidden=user.role!=='admin';$('monitorNav').hidden=user.role!=='admin';$('v311RecipientFilter').hidden=user.role!=='admin';$('v311RecipientFilter').value='';view='feedback';switchView('feedback');}
 async function run(fn,target='notice'){try{$(target).textContent='';await fn()}catch(e){$(target).textContent=e.message}}
 $('loginForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,b=form.querySelector('button');b.disabled=true;await run(async()=>{user=(await api('',{action:'login',...Object.fromEntries(new FormData(form))})).user;form.reset();showDashboard()},'loginMessage');b.disabled=false};
 $('logout').onclick=()=>run(async()=>{await api('',{action:'logout'});showLogin()});
-$('refresh').onclick=()=>run(()=>view==='feedback'?load():loadTeachers());
-$('feedbackNav').onclick=()=>switchView('feedback');$('teacherNav').onclick=()=>switchView('teachers');
-function switchView(v){if(batchBusy)return;if(v!==view)resetSelection();view=v;$('feedbackView').hidden=v!=='feedback';$('teacherView').hidden=v!=='teachers';$('feedbackNav').classList.toggle('selected',v==='feedback');$('teacherNav').classList.toggle('selected',v==='teachers');$('heading').textContent=v==='feedback'?'反馈管理':'教师账号';run(()=>v==='feedback'?load():loadTeachers())}
+$('refresh').onclick=()=>run(()=>view==='feedback'?load():view==='teachers'?loadTeachers():$('opsRefresh').click());
+$('feedbackNav').onclick=()=>switchView('feedback');$('teacherNav').onclick=()=>switchView('teachers');$('monitorNav').onclick=()=>switchView('monitor');
+function switchView(v){if(batchBusy||!user||(v!=='feedback'&&user.role!=='admin'))return;if(v!==view)resetSelection();if(v!=='monitor')ops.stop();view=v;$('feedbackView').hidden=v!=='feedback';$('teacherView').hidden=v!=='teachers';$('monitorView').hidden=v!=='monitor';$('feedbackNav').classList.toggle('selected',v==='feedback');$('teacherNav').classList.toggle('selected',v==='teachers');$('monitorNav').classList.toggle('selected',v==='monitor');$('heading').textContent=v==='feedback'?L('反馈管理','Feedback'):v==='teachers'?L('账号与权限','Accounts and permissions'):L('运营监控','Operations monitor');if(v==='monitor')ops.start();else run(()=>v==='feedback'?load():loadTeachers())}
 $('filter').onsubmit=e=>{e.preventDefault();if(batchBusy)return;page=1;run(load)};
 $('filter').addEventListener('input',()=>{if(!batchBusy){if(staleFilters())batchSelection.clear();selectionState()}});
 $('filter').addEventListener('change',()=>{if(!batchBusy){if(staleFilters())batchSelection.clear();selectionState()}});
@@ -92,6 +94,7 @@ async function load(preserve=false){
  if(preserve&&activeCount!==d.count)batchSelection.clear();
  activeQuery=query;activeCount=d.count;activeLimit=d.limit;page=d.page;
  for(const k of ['total','pending','processing','completed'])$(k).textContent=d.stats[k];
+ renderOverview(d.stats);
  const tbody=$('list');tbody.replaceChildren();pageItems=d.feedback;
  if(!d.feedback.length)empty(tbody,5,'没有符合条件的反馈');
  for(const f of d.feedback){const row=el('tr'),first=cell(row);const check=el('input');check.type='checkbox';check.className='v31-select';check.value=f.id;check.setAttribute('aria-label',L('选择反馈 ','Select feedback ')+f.id);check.onchange=()=>{if(batchBusy||listBusy||staleFilters()){selectionState();return}if(check.checked)batchSelection.set(f.id,f.status);else batchSelection.delete(f.id);selectionState()};first.append(check);first.append(el('strong',f.subject||(window.EchoLanguage?.category(f.category)??f.category)),el('p',f.message,'snippet'));cell(row,f.recipient_is_admin?L('管理员专属','Administrator only'):f.teacher_name||(window.EchoLanguage?.t('未分配')??'未分配'));cell(row).append(el('span',labels[f.status]||f.status,'tag '+f.status));cell(row,fmt(f.created_at));cell(row).append(button('详情',()=>run(()=>detail(f.id))));tbody.append(row)}
@@ -101,7 +104,7 @@ async function loadTeachers(){
  const d=await api('?view=teachers');teachers=d.teachers;
  if(view!=='teachers'||!user)return;
  const tbody=$('teachers');tbody.replaceChildren();
- for(const t of teachers){const row=el('tr');cell(row,t.display_name);cell(row,t.username);cell(row,t.role==='admin'?'管理员':'教师');cell(row,t.active?'启用':'已停用');const actions=cell(row);actions.className='row-actions';if(t.role==='teacher'){actions.append(button(t.active?'停用':'启用',()=>run(async()=>{if(!confirm('确定变更账号状态？该教师的现有登录会话将失效。'))return;await api('',{action:'set_active',id:t.id,active:!t.active});await loadTeachers()})),button('重置密码',()=>run(async()=>{if(!confirm('确定重置密码？旧密码及会话将失效。'))return;const r=await api('',{action:'reset_password',id:t.id});credential(r.password)})))}tbody.append(row)}
+ for(const t of teachers){const row=el('tr');cell(row,t.display_name);cell(row,t.username);cell(row,t.role==='admin'?'管理员':'教师');cell(row,t.active?'启用':'已停用');const actions=cell(row);actions.className='row-actions';actions.append(button(L('管理账号','Manage account'),()=>openAccount(t)));tbody.append(row)}
 }
 function credential(p){$('password').textContent=p;$('credential').hidden=false;$('credential').scrollIntoView({behavior:'smooth'})}
 $('copyPassword').onclick=()=>run(async()=>{await navigator.clipboard.writeText($('password').textContent);$('notice').textContent='密码已复制'});
@@ -131,4 +134,33 @@ async function detail(id,open=true){
  root.append(actions,thread('内部备注（学生不可见）',d.notes,'note'),thread('学生可见回复',d.replies,'reply',Boolean(f.can_reply)));
  if(open&&!$('detail').open)$('detail').showModal();
 }
+const ops=operations({L,active:()=>view==='monitor'&&user?.role==='admin',onUnauthorized:()=>showLogin()});
+let accountTarget=null,accountBusy=false,accountRelogin=false;
+function clearAccount(){
+ accountTarget=null;accountRelogin=false;
+ $('accountForm').reset();$('accountGenerated').textContent='';$('accountResult').hidden=true;$('accountForm').hidden=false;$('accountMessage').textContent='';
+ if($('accountDialog').open)$('accountDialog').close();
+}
+function accountFields(){
+ const action=$('accountAction').value,generate=$('accountGenerate').checked;
+ $('accountPasswordFields').hidden=action!=='password';$('accountNewPassword').required=action==='password'&&!generate;$('accountNewPassword').disabled=action!=='password'||generate;
+ $('accountRoleField').hidden=action!=='role';$('accountActiveField').hidden=action!=='active';
+}
+function openAccount(t){if(user?.role!=='admin'||accountBusy)return;clearAccount();accountTarget=t;$('accountTarget').textContent=t.display_name+' · '+t.username;$('accountRole').value=t.role;$('accountActive').value=String(t.active);accountFields();$('accountDialog').showModal()}
+function finishAccount(){if(accountBusy)return;const relogin=accountRelogin;clearAccount();if(relogin)showLogin();else if(user?.role==='admin'&&view==='teachers')run(loadTeachers)}
+$('accountAction').onchange=accountFields;$('accountGenerate').onchange=accountFields;$('accountCancel').onclick=finishAccount;$('accountDone').onclick=finishAccount;
+$('accountDialog').oncancel=e=>{e.preventDefault();finishAccount()};
+$('accountForm').onsubmit=async e=>{
+ e.preventDefault();if(accountBusy||!accountTarget||user?.role!=='admin')return;
+ const a=$('accountAction').value,data={id:accountTarget.id,action:a,confirm_password:$('accountConfirm').value};
+ if(a==='password'){data.generate=$('accountGenerate').checked;if(!data.generate)data.password=$('accountNewPassword').value}
+ else if(a==='role')data.role=$('accountRole').value;else data.active=$('accountActive').value==='1';
+ accountBusy=true;const b=$('accountForm').querySelector('button[type=submit]');b.disabled=true;$('accountCancel').disabled=true;
+ try{
+  const r=await fetch('/api/accounts',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const d=await r.json();
+  if(r.status===401){showLogin();return}if(!r.ok)throw Error(d.error||'Request failed');
+  accountRelogin=!!d.self_relogin;$('accountForm').hidden=true;$('accountResultHint').textContent=d.password?L('请立即复制自动生成的新密码，关闭后无法再次查看。','Copy the generated password now; it cannot be viewed again.'):L('账号已更新，旧会话已失效。','Account updated; previous sessions revoked.');$('accountGenerated').textContent=d.password||'';$('accountResult').hidden=false;
+  if(accountRelogin){ops.stop();$('dashboard').hidden=true;$('login').hidden=false;user=null;}
+ }catch(err){$('accountMessage').textContent=err.message}finally{accountBusy=false;b.disabled=false;$('accountCancel').disabled=false;$('accountConfirm').value='';$('accountNewPassword').value='';data.confirm_password='';delete data.password}
+};
 (async()=>{try{user=(await api('?view=me')).user;showDashboard()}catch{showLogin()}})();

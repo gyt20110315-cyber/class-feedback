@@ -39,7 +39,7 @@ export async function onRequestPost({request,env}){
  if(d.action==='batch_status'){
  const items=d.items;
  if(!statuses.includes(d.status)||!Array.isArray(items)||!items.length||items.length>20||items.some(x=>!x||!validId(x.id)||!statuses.includes(x.status))||new Set(items.map(x=>x.id)).size!==items.length)return fail('无效批量选择');
- const clause=items.map(()=>'(id=? AND status=?)').join(' OR '),args=items.flatMap(x=>[x.id,x.status]),scope=u.role==='admin'?'1=1':'teacher_id=?',sa=u.role==='admin'?[]:[u.id];
+ const clause=items.map(()=>'(id=? AND status=?)').join(' OR '),args=items.flatMap(x=>[x.id,x.status]),scope=u.role==='admin'?'1=1':'teacher_id=? AND NOT EXISTS(SELECT 1 FROM admin_private_feedback ap WHERE ap.feedback_id=feedback.id)',sa=u.role==='admin'?[]:[u.id];
  const r=await db.prepare(`UPDATE feedback SET status=?,updated_at=datetime('now') WHERE (${clause}) AND ${scope} AND (SELECT COUNT(*) FROM feedback WHERE (${clause}) AND ${scope})=?`).bind(d.status,...args,...sa,...args,...sa,items.length).run();
  return r.meta.changes===items.length?json({ok:true,count:items.length}):fail('选择已变更或无权限，请刷新列表后再试',409);
  }
